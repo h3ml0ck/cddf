@@ -1,0 +1,36 @@
+# Config for the LoRa -> RabbitMQ gateway (drone-lora-to-queue).
+#
+# Copy to lora-to-queue.ini and run:
+#   drone-lora-to-queue --config lora-to-queue.ini
+#
+# This reuses the kismet-queuer INI format: the [rabbitmq] and [logging]
+# sections are identical, so a node running both kismet-queuer and this bridge
+# can point them at one shared file. The [lora] section below is bridge-only.
+#
+# Credentials support ${ENV_VAR} expansion, so secrets can come from the
+# environment / systemd unit instead of living in plaintext here. For example,
+# set password = ${CDDF_RABBITMQ_PASSWORD} and export it in the service unit.
+
+[rabbitmq]
+host = central-broker.local
+port = 5672
+# Create a dedicated low-privilege user; do not ship 'guest'/'CHANGE_ME'.
+username = ${CDDF_RABBITMQ_USER}
+password = ${CDDF_RABBITMQ_PASSWORD}
+virtual_host = /
+# Same exchange as kismet-queuer; the bridge uses cddf.detection.* routing keys.
+exchange = kismet_events
+exchange_type = topic
+
+[logging]
+level = INFO
+format = %(asctime)s - %(name)s - %(levelname)s - %(message)s
+
+[lora]
+# Reconnect backoff for an unattended field gateway. The bridge retries the
+# broker and the Meshtastic radio with capped exponential backoff instead of
+# exiting on first failure, and reconnects the radio if it drops mid-run.
+# First retry delay (seconds); doubles each attempt.
+reconnect_initial_seconds = 1
+# Ceiling for the backoff delay (seconds).
+reconnect_max_seconds = 60

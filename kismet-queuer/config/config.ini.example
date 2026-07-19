@@ -17,6 +17,10 @@ port = 5672
 # unauthenticated access from localhost. Create a dedicated user:
 #   rabbitmqctl add_user cddf <strong-password>
 #   rabbitmqctl set_permissions cddf "kismet.*" "kismet.*" "kismet.*"
+#
+# Credentials support ${ENV_VAR} expansion to keep secrets out of this file.
+# e.g. password = ${CDDF_RABBITMQ_PASSWORD}, exported by the systemd unit.
+# Startup fails with a clear error if a referenced variable is unset.
 username = CHANGE_ME
 password = CHANGE_ME
 virtual_host = /

@@ -34,6 +34,8 @@ classify_db =
 host = central-broker.local
 port = 5672
 # Create a dedicated low-privilege user; do not ship 'guest'/'CHANGE_ME'.
+# Credentials support ${ENV_VAR} expansion to keep secrets out of this file,
+# e.g. password = ${CDDF_RABBITMQ_PASSWORD}. Unset references error at startup.
 username = CHANGE_ME
 password = CHANGE_ME
 virtual_host = /

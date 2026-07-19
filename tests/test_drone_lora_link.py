@@ -95,6 +95,35 @@ def test_close_suppresses_unsubscribe_failure(fake_meshtastic):
     fake_meshtastic["serial"].close.assert_called_once()
 
 
+# --- connection-lost hook -----------------------------------------------------
+
+
+def test_connect_subscribes_connection_lost_when_handler_given(fake_meshtastic):
+    link = MeshLink(on_disconnect=lambda: None).connect()
+    fake_meshtastic["pub"].subscribe.assert_any_call(link._on_connection_lost, "meshtastic.connection.lost")
+
+
+def test_connect_skips_connection_lost_without_handler(fake_meshtastic):
+    MeshLink().connect()
+    # Only the receive topic is subscribed; no connection.lost subscription.
+    topics = [call.args[1] for call in fake_meshtastic["pub"].subscribe.call_args_list]
+    assert topics == ["meshtastic.receive"]
+
+
+def test_on_connection_lost_invokes_handler():
+    calls = []
+    link = MeshLink(on_disconnect=lambda: calls.append(True))
+    link._on_connection_lost(interface=MagicMock())  # meshtastic passes an interface kwarg
+    assert calls == [True]
+
+
+def test_close_unsubscribes_connection_lost(fake_meshtastic):
+    link = MeshLink(on_disconnect=lambda: None).connect()
+    link.close()
+    topics = [call.args[1] for call in fake_meshtastic["pub"].unsubscribe.call_args_list]
+    assert "meshtastic.connection.lost" in topics
+
+
 def test_context_manager_connects_and_closes(fake_meshtastic):
     with MeshLink() as link:
         assert link.interface is not None

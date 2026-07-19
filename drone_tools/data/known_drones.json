@@ -2,6 +2,7 @@
   {
     "manufacturer": "DJI",
     "model": "Mini 4 Pro",
+    "manufacturer_code": "1581",
     "drone_type": "quadcopter",
     "weight_g": 249,
     "num_rotors": 4,
@@ -14,7 +15,22 @@
   },
   {
     "manufacturer": "DJI",
+    "model": "Mini 4K",
+    "manufacturer_code": "1581",
+    "drone_type": "quadcopter",
+    "weight_g": 249,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "Enhanced Wi-Fi",
+    "notes": "Sub-250g entry model."
+  },
+  {
+    "manufacturer": "DJI",
     "model": "Mini 3 Pro",
+    "manufacturer_code": "1581",
     "drone_type": "quadcopter",
     "weight_g": 249,
     "num_rotors": 4,
@@ -27,7 +43,36 @@
   },
   {
     "manufacturer": "DJI",
+    "model": "Mini 3",
+    "manufacturer_code": "1581",
+    "drone_type": "quadcopter",
+    "weight_g": 248,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "OcuSync (O2)",
+    "notes": "Sub-250g."
+  },
+  {
+    "manufacturer": "DJI",
+    "model": "Mini 2 SE",
+    "manufacturer_code": "1581",
+    "drone_type": "quadcopter",
+    "weight_g": 246,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "Enhanced Wi-Fi",
+    "notes": "Sub-250g."
+  },
+  {
+    "manufacturer": "DJI",
     "model": "Air 3",
+    "manufacturer_code": "1581",
     "drone_type": "quadcopter",
     "weight_g": 720,
     "num_rotors": 4,
@@ -39,7 +84,34 @@
   },
   {
     "manufacturer": "DJI",
+    "model": "Air 3S",
+    "manufacturer_code": "1581",
+    "drone_type": "quadcopter",
+    "weight_g": 724,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "OcuSync (O4)"
+  },
+  {
+    "manufacturer": "DJI",
+    "model": "Air 2S",
+    "manufacturer_code": "1581",
+    "drone_type": "quadcopter",
+    "weight_g": 595,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "OcuSync (O3)"
+  },
+  {
+    "manufacturer": "DJI",
     "model": "Mavic 3",
+    "manufacturer_code": "1581",
     "drone_type": "quadcopter",
     "weight_g": 895,
     "num_rotors": 4,
@@ -51,7 +123,32 @@
   },
   {
     "manufacturer": "DJI",
+    "model": "Mavic 3 Pro",
+    "manufacturer_code": "1581",
+    "drone_type": "quadcopter",
+    "weight_g": 958,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "OcuSync (O3+)"
+  },
+  {
+    "manufacturer": "DJI",
+    "model": "Mavic 2 Pro",
+    "manufacturer_code": "1581",
+    "drone_type": "quadcopter",
+    "weight_g": 907,
+    "num_rotors": 4,
+    "remote_id_default": false,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "OcuSync 2.0"
+  },
+  {
+    "manufacturer": "DJI",
     "model": "Avata",
+    "manufacturer_code": "1581",
     "drone_type": "fpv",
     "weight_g": 410,
     "num_rotors": 4,
@@ -63,7 +160,21 @@
   },
   {
     "manufacturer": "DJI",
+    "model": "Avata 2",
+    "manufacturer_code": "1581",
+    "drone_type": "fpv",
+    "weight_g": 377,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "OcuSync (O4)"
+  },
+  {
+    "manufacturer": "DJI",
     "model": "FPV",
+    "manufacturer_code": "1581",
     "drone_type": "fpv",
     "weight_g": 795,
     "num_rotors": 4,
@@ -73,7 +184,22 @@
   },
   {
     "manufacturer": "DJI",
+    "model": "Neo",
+    "manufacturer_code": "1581",
+    "drone_type": "quadcopter",
+    "weight_g": 135,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "Enhanced Wi-Fi",
+    "notes": "Sub-250g palm-launch drone."
+  },
+  {
+    "manufacturer": "DJI",
     "model": "Phantom 4 Pro V2",
+    "manufacturer_code": "1581",
     "drone_type": "quadcopter",
     "weight_g": 1375,
     "num_rotors": 4,
@@ -84,6 +210,7 @@
   {
     "manufacturer": "DJI",
     "model": "Matrice 300 RTK",
+    "manufacturer_code": "1581",
     "drone_type": "quadcopter",
     "weight_g": 6300,
     "num_rotors": 4,
@@ -91,6 +218,46 @@
     "rf_frequency_mhz": "2400,5800",
     "rf_protocol": "OcuSync Enterprise",
     "notes": "Industrial/enterprise platform."
+  },
+  {
+    "manufacturer": "DJI",
+    "model": "Matrice 30",
+    "manufacturer_code": "1581",
+    "drone_type": "quadcopter",
+    "weight_g": 3770,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "OcuSync Enterprise",
+    "notes": "Enterprise inspection/public-safety platform."
+  },
+  {
+    "manufacturer": "DJI",
+    "model": "Agras T40",
+    "manufacturer_code": "1581",
+    "drone_type": "octocopter",
+    "weight_g": 38000,
+    "num_rotors": 8,
+    "remote_id_default": false,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "OcuSync",
+    "notes": "Agricultural spraying platform; coaxial rotors."
+  },
+  {
+    "manufacturer": "DJI",
+    "model": "Inspire 3",
+    "manufacturer_code": "1581",
+    "drone_type": "quadcopter",
+    "weight_g": 3995,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "OcuSync Pro",
+    "notes": "Professional cinematography platform."
   },
   {
     "manufacturer": "Autel Robotics",
@@ -104,6 +271,18 @@
   },
   {
     "manufacturer": "Autel Robotics",
+    "model": "EVO II Pro V3",
+    "drone_type": "quadcopter",
+    "weight_g": 1187,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "SkyLink 2.0"
+  },
+  {
+    "manufacturer": "Autel Robotics",
     "model": "EVO Lite+",
     "drone_type": "quadcopter",
     "weight_g": 835,
@@ -111,6 +290,32 @@
     "remote_id_default": false,
     "rf_frequency_mhz": "2400,5800",
     "rf_protocol": "SkyLink 2.0"
+  },
+  {
+    "manufacturer": "Autel Robotics",
+    "model": "EVO Nano+",
+    "drone_type": "quadcopter",
+    "weight_g": 249,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "SkyLink 2.0",
+    "notes": "Sub-250g."
+  },
+  {
+    "manufacturer": "Autel Robotics",
+    "model": "EVO Max 4T",
+    "drone_type": "quadcopter",
+    "weight_g": 1620,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "900,2400,5800",
+    "rf_protocol": "SkyLink 3.0",
+    "notes": "Enterprise platform."
   },
   {
     "manufacturer": "Skydio",
@@ -122,6 +327,18 @@
     "rf_frequency_mhz": "2400,5800",
     "rf_protocol": "WiFi",
     "notes": "Autonomous enterprise/public-safety platform."
+  },
+  {
+    "manufacturer": "Skydio",
+    "model": "X2",
+    "drone_type": "quadcopter",
+    "weight_g": 1325,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "WiFi",
+    "notes": "Enterprise/defense platform."
   },
   {
     "manufacturer": "Skydio",
@@ -144,6 +361,51 @@
     "rf_protocol": "WiFi"
   },
   {
+    "manufacturer": "Parrot",
+    "model": "Anafi Ai",
+    "drone_type": "quadcopter",
+    "weight_g": 898,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "remote_id_ble": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "4G/WiFi",
+    "notes": "Cellular-connected enterprise platform."
+  },
+  {
+    "manufacturer": "Parrot",
+    "model": "Anafi USA",
+    "drone_type": "quadcopter",
+    "weight_g": 500,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "WiFi",
+    "notes": "US-assembled government/enterprise platform."
+  },
+  {
+    "manufacturer": "Yuneec",
+    "model": "Typhoon H Plus",
+    "drone_type": "hexacopter",
+    "weight_g": 1995,
+    "num_rotors": 6,
+    "remote_id_default": false,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "WiFi"
+  },
+  {
+    "manufacturer": "Yuneec",
+    "model": "Mantis Q",
+    "drone_type": "quadcopter",
+    "weight_g": 480,
+    "num_rotors": 4,
+    "remote_id_default": false,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "WiFi"
+  },
+  {
     "manufacturer": "Holy Stone",
     "model": "HS720",
     "drone_type": "quadcopter",
@@ -152,5 +414,50 @@
     "remote_id_default": false,
     "rf_frequency_mhz": "2400,5800",
     "rf_protocol": "WiFi"
+  },
+  {
+    "manufacturer": "Holy Stone",
+    "model": "HS720G",
+    "drone_type": "quadcopter",
+    "weight_g": 249,
+    "num_rotors": 4,
+    "remote_id_default": true,
+    "remote_id_wifi": true,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "WiFi",
+    "notes": "Sub-250g with US Remote ID module."
+  },
+  {
+    "manufacturer": "Potensic",
+    "model": "ATOM SE",
+    "drone_type": "quadcopter",
+    "weight_g": 245,
+    "num_rotors": 4,
+    "remote_id_default": false,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "WiFi",
+    "notes": "Sub-250g."
+  },
+  {
+    "manufacturer": "Hubsan",
+    "model": "Zino Mini Pro",
+    "drone_type": "quadcopter",
+    "weight_g": 249,
+    "num_rotors": 4,
+    "remote_id_default": false,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "WiFi",
+    "notes": "Sub-250g."
+  },
+  {
+    "manufacturer": "BETAFPV",
+    "model": "Cetus Pro",
+    "drone_type": "fpv",
+    "weight_g": 32,
+    "num_rotors": 4,
+    "remote_id_default": false,
+    "rf_frequency_mhz": "2400,5800",
+    "rf_protocol": "ExpressLRS/analog",
+    "notes": "Tiny-whoop FPV trainer; representative of DIY/FPV builds."
   }
 ]

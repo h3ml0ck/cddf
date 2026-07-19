@@ -108,6 +108,11 @@ flowchart TD
 
 > **Color key:** blue = sensors · green = detection software · purple = emit layer · amber = capture/queue bridges · yellow = LoRa radios · teal = central analysis. Solid bold arrows are AMQP publishes to RabbitMQ; the dashed arrow is the wireless LoRa mesh hop.
 
+For a prose walkthrough of how a detection travels from sensor to the central
+pipeline, see [`docs/data-flow.md`](docs/data-flow.md). Design decisions are
+recorded as ADRs in `docs/` (e.g.
+[ADR 001: two AMQP clients](docs/adr-001-amqp-client-duplication.md)).
+
 ---
 
 ## Components
