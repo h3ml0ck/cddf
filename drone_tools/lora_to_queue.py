@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import configparser
+import contextlib
 import logging
 import socket
 import sys
@@ -50,6 +51,11 @@ __all__ = ["event_to_dict", "routing_key", "format_message", "LoraToQueue", "mai
 # If RabbitMQ stalls, the oldest detections are dropped rather than growing
 # memory without limit.
 EVENT_QUEUE_MAXSIZE = 1000
+
+# Reconnect backoff for a gateway left unattended in the field: retry the broker
+# and radio with capped exponential backoff instead of exiting on first failure.
+INITIAL_BACKOFF_SECONDS = 1.0
+MAX_BACKOFF_SECONDS = 60.0
 
 
 def format_message(received: ReceivedEvent, hostname: str) -> dict:
@@ -81,6 +87,14 @@ class LoraToQueue:
         self.publisher: AmqpPublisher | None = None
         self._queue: asyncio.Queue | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
+        # Set by the radio's connection-lost callback so the run loop reconnects.
+        self._radio_lost: asyncio.Event | None = None
+        # Set to break the supervisor loops (Ctrl+C also cancels the run task).
+        self._stop = asyncio.Event()
+        self._initial_backoff = self.config.getfloat(
+            "lora", "reconnect_initial_seconds", fallback=INITIAL_BACKOFF_SECONDS
+        )
+        self._max_backoff = self.config.getfloat("lora", "reconnect_max_seconds", fallback=MAX_BACKOFF_SECONDS)
 
     def _load_config(self, config_file: str) -> configparser.ConfigParser:
         config = configparser.ConfigParser()
@@ -158,40 +172,121 @@ class LoraToQueue:
         if loop is not None:
             loop.call_soon_threadsafe(self._enqueue, received)
 
+    def _on_radio_lost(self) -> None:
+        """Meshtastic connection-lost callback (background thread)."""
+        loop = self._loop
+        if loop is not None and self._radio_lost is not None:
+            loop.call_soon_threadsafe(self._radio_lost.set)
+
+    def stop(self) -> None:
+        """Ask the run loop to shut down cleanly at the next opportunity."""
+        loop = self._loop
+        if loop is not None:
+            loop.call_soon_threadsafe(self._stop.set)
+        else:
+            self._stop.set()
+
     async def cleanup(self) -> None:
         if self.publisher is not None:
             await self.publisher.close()
             self.logger.info("RabbitMQ connection closed")
 
+    async def _wait_stop(self, delay: float) -> bool:
+        """Sleep up to *delay* seconds. Returns True if stop was requested."""
+        with contextlib.suppress(asyncio.TimeoutError):
+            await asyncio.wait_for(self._stop.wait(), timeout=delay)
+        return self._stop.is_set()
+
+    async def _connect_rabbitmq_with_retry(self) -> bool:
+        """Connect to RabbitMQ, retrying with backoff. False only if stopped."""
+        backoff = self._initial_backoff
+        while not self._stop.is_set():
+            if await self._connect_rabbitmq():
+                return True
+            self.logger.warning("RabbitMQ connection failed; retrying in %.0fs", backoff)
+            if await self._wait_stop(backoff):
+                return False
+            backoff = min(backoff * 2, self._max_backoff)
+        return False
+
+    async def _connect_radio_with_retry(self) -> MeshLink | None:
+        """Open the mesh link, retrying with backoff. None only if stopped."""
+        assert self._radio_lost is not None
+        backoff = self._initial_backoff
+        while not self._stop.is_set():
+            self._radio_lost.clear()
+            link = MeshLink(
+                device=self.device,
+                host=self.host,
+                on_event=self._on_event,
+                on_disconnect=self._on_radio_lost,
+            )
+            try:
+                link.connect()
+                return link
+            except Exception as e:
+                self.logger.error("Failed to connect to Meshtastic radio: %s", type(e).__name__)
+                self.logger.debug("Radio connection error detail: %s", e)
+                with contextlib.suppress(Exception):
+                    link.close()
+            self.logger.warning("Retrying radio connection in %.0fs", backoff)
+            if await self._wait_stop(backoff):
+                return None
+            backoff = min(backoff * 2, self._max_backoff)
+        return None
+
+    async def _next_event(self) -> ReceivedEvent | None:
+        """Await the next detection. None means the link dropped or we stopped."""
+        assert self._queue is not None and self._radio_lost is not None
+        getter = asyncio.ensure_future(self._queue.get())
+        lost = asyncio.ensure_future(self._radio_lost.wait())
+        stop = asyncio.ensure_future(self._stop.wait())
+        try:
+            done, _ = await asyncio.wait({getter, lost, stop}, return_when=asyncio.FIRST_COMPLETED)
+            if getter in done:
+                return getter.result()
+            return None
+        finally:
+            for task in (getter, lost, stop):
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await task
+
+    async def _publish(self, received: ReceivedEvent) -> None:
+        message = format_message(received, self.hostname)
+        assert self.publisher is not None
+        if not await self.publisher.publish(routing_key(message["detector"]), message):
+            self.logger.error("Failed to publish detection, continuing...")
+
+    async def _pump(self, link: MeshLink) -> None:
+        """Publish queued detections until the radio drops or we're stopped."""
+        while True:
+            received = await self._next_event()
+            if received is None:
+                return
+            await self._publish(received)
+
     async def run(self) -> None:
         self._loop = asyncio.get_running_loop()
         self._queue = asyncio.Queue(maxsize=EVENT_QUEUE_MAXSIZE)
+        self._radio_lost = asyncio.Event()
 
-        if not await self._connect_rabbitmq():
-            self.logger.error("Failed to establish initial RabbitMQ connection")
-            return
-
-        link = MeshLink(device=self.device, host=self.host, on_event=self._on_event)
         try:
-            link.connect()
-        except Exception as e:
-            self.logger.error("Failed to connect to Meshtastic radio: %s", type(e).__name__)
-            self.logger.debug("Radio connection error detail: %s", e)
-            await self.cleanup()
-            return
+            if not await self._connect_rabbitmq_with_retry():
+                return
 
-        self.logger.info("Bridging LoRa detections to RabbitMQ. Press Ctrl+C to stop.")
-        try:
-            while True:
-                received = await self._queue.get()
-                message = format_message(received, self.hostname)
-                assert self.publisher is not None  # connected above
-                if not await self.publisher.publish(routing_key(message["detector"]), message):
-                    self.logger.error("Failed to publish detection, continuing...")
-        except asyncio.CancelledError:
-            raise
+            while not self._stop.is_set():
+                link = await self._connect_radio_with_retry()
+                if link is None:
+                    break
+                self.logger.info("Bridging LoRa detections to RabbitMQ. Press Ctrl+C to stop.")
+                try:
+                    await self._pump(link)
+                finally:
+                    link.close()
+                if not self._stop.is_set():
+                    self.logger.warning("Radio link lost; reconnecting...")
         finally:
-            link.close()
             await self.cleanup()
 
 
@@ -220,6 +315,10 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         logging.info("Shutting down...")
         return 0
+    except ValueError as e:
+        # e.g. an unresolved ${VAR} credential reference — a config error.
+        sys.stderr.write(f"Error: {e}\n")
+        return 1
 
 
 if __name__ == "__main__":

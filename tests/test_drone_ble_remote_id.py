@@ -1,3 +1,4 @@
+import asyncio
 import struct
 from unittest.mock import MagicMock, patch
 
@@ -146,17 +147,72 @@ def test_callback_accepts_uppercase_uuid(caplog):
     assert "Self ID" in caplog.text
 
 
+def test_callback_skips_unparseable_service_data(caplog):
+    # Remote ID UUID present but payload too short to parse -> parsed is None.
+    cb = ble._make_callback(verbose=False)
+    device = MagicMock(address="AA:BB:CC:DD:EE:FF")
+    adv = MagicMock(rssi=-55, service_data={ble.REMOTE_ID_SERVICE_UUID: b"\x00"})
+    with caplog.at_level("INFO"):
+        cb(device, adv)
+    assert "Remote ID" not in caplog.text
+
+
+def test_callback_emits_event_when_emitter_given():
+    uas_id = "DRONE-EMIT"
+    id_bytes = uas_id.encode("utf-8").ljust(20, b"\x00")
+    payload = bytes([0x00, 4, 1]) + id_bytes  # Basic ID -> yields a drone_id
+    emitter = MagicMock()
+    cb = ble._make_callback(verbose=False, emitter=emitter)
+    device = MagicMock(address="AA:BB:CC:DD:EE:FF")
+    adv = MagicMock(rssi=-42, service_data={ble.REMOTE_ID_SERVICE_UUID: payload})
+    cb(device, adv)
+    emitter.emit.assert_called_once()
+    assert emitter.emit.call_args.args[0].drone_id == uas_id
+
+
+def test_callback_skips_emit_when_no_identity_or_location():
+    # Self ID carries neither a drone_id nor a location -> no event to emit.
+    payload = bytes([0x03, 0]) + b"just a label"
+    emitter = MagicMock()
+    cb = ble._make_callback(verbose=False, emitter=emitter)
+    device = MagicMock(address="AA:BB:CC:DD:EE:FF")
+    adv = MagicMock(rssi=-55, service_data={ble.REMOTE_ID_SERVICE_UUID: payload})
+    cb(device, adv)
+    emitter.emit.assert_not_called()
+
+
 # -------------------------------------------------------
 # capture_ble_remote_id
 # -------------------------------------------------------
 
 
 def test_capture_raises_when_bleak_unavailable():
-    import asyncio
-
     with patch.object(ble, "BLEAK_AVAILABLE", False):
         with pytest.raises(RuntimeError, match="bleak is required"):
             asyncio.run(ble.capture_ble_remote_id(timeout=0.01))
+
+
+def test_capture_with_timeout_scans_then_returns(monkeypatch):
+    scanner_factory = MagicMock(return_value=MagicMock())  # async context manager
+    monkeypatch.setattr(ble, "BLEAK_AVAILABLE", True)
+    monkeypatch.setattr(ble, "BleakScanner", scanner_factory, raising=False)
+    asyncio.run(ble.capture_ble_remote_id(timeout=0.001))
+    scanner_factory.assert_called_once()
+
+
+def test_capture_without_timeout_loops_until_interrupted(monkeypatch):
+    monkeypatch.setattr(ble, "BLEAK_AVAILABLE", True)
+    monkeypatch.setattr(ble, "BleakScanner", MagicMock(return_value=MagicMock()), raising=False)
+
+    class _Stop(Exception):
+        pass
+
+    async def fake_sleep(_seconds):
+        raise _Stop  # break out of the indefinite `while True` loop
+
+    monkeypatch.setattr(ble.asyncio, "sleep", fake_sleep)
+    with pytest.raises(_Stop):
+        asyncio.run(ble.capture_ble_remote_id(timeout=None))
 
 
 # -------------------------------------------------------
@@ -200,3 +256,19 @@ def test_main_returns_one_on_exception(monkeypatch, caplog):
 def test_main_returns_zero_on_clean_exit(monkeypatch):
     monkeypatch.setattr(ble.asyncio, "run", _fake_asyncio_run(lambda: None))
     assert ble.main(["--timeout", "0.01"]) == 0
+
+
+def test_main_returns_one_when_emitter_setup_fails(monkeypatch, caplog):
+    monkeypatch.setattr(ble, "open_emitter", MagicMock(side_effect=RuntimeError("bad config")))
+    with caplog.at_level("ERROR"):
+        rc = ble.main(["--emit-config", "x.ini"])
+    assert rc == 1
+    assert "could not set up emitter" in caplog.text
+
+
+def test_main_closes_emitter_on_exit(monkeypatch):
+    emitter = MagicMock()
+    monkeypatch.setattr(ble, "open_emitter", MagicMock(return_value=emitter))
+    monkeypatch.setattr(ble.asyncio, "run", _fake_asyncio_run(lambda: None))
+    assert ble.main([]) == 0
+    emitter.close.assert_called_once()

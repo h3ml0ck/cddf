@@ -18,6 +18,8 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import os
+import re
 from typing import Any
 
 try:
@@ -29,9 +31,37 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+_UNRESOLVED_ENV = re.compile(r"\$\{[^}]+\}")
+
+
+def expand_env(value: str, *, field: str) -> str:
+    """Expand ``${VAR}`` references from the environment.
+
+    Lets configs keep secrets out of plaintext (e.g. ``password = ${CDDF_PW}``
+    sourced from the systemd unit). Raises ``ValueError`` if a referenced
+    variable is unset, so a misconfigured node fails with a clear message
+    instead of silently connecting with a literal ``${VAR}`` credential.
+    """
+    expanded = os.path.expandvars(value)
+    unresolved = _UNRESOLVED_ENV.findall(expanded)
+    if unresolved:
+        raise ValueError(
+            f"unresolved environment variable(s) in {field}: {', '.join(unresolved)}. "
+            "Set them in the environment or service unit before starting."
+        )
+    return expanded
+
 
 def build_amqp_url(host: str, port: int, username: str, password: str, virtual_host: str = "/") -> str:
-    """Assemble an amqp:// connection URL from its parts."""
+    """Assemble an amqp:// connection URL from its parts.
+
+    String parts support ``${VAR}`` environment expansion so credentials need
+    not be stored in plaintext config.
+    """
+    host = expand_env(host, field="[rabbitmq] host")
+    username = expand_env(username, field="[rabbitmq] username")
+    password = expand_env(password, field="[rabbitmq] password")
+    virtual_host = expand_env(virtual_host, field="[rabbitmq] virtual_host")
     return f"amqp://{username}:{password}@{host}:{port}/{virtual_host}"
 
 

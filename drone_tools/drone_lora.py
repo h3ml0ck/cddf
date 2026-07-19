@@ -27,6 +27,7 @@ CLI: monitor incoming detections, or send a test event to verify the link.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import logging
 import struct
 import time
@@ -309,6 +310,7 @@ class MeshLink:
         on_event: EventCallback | None = None,
         on_error: Callable[[str, Exception], None] | None = None,
         throttle: DetectionThrottle | None = None,
+        on_disconnect: Callable[[], None] | None = None,
     ) -> None:
         """
         Args:
@@ -322,12 +324,16 @@ class MeshLink:
                 cannot be decoded. Defaults to printing to stderr.
             throttle: Optional DetectionThrottle. When set, ``broadcast`` skips
                 events the throttle suppresses and returns False for them.
+            on_disconnect: Called with no arguments when Meshtastic reports the
+                radio interface has been lost (USB unplug, TCP drop). Lets a
+                long-running consumer tear down and reconnect the link.
         """
         self.device = device
         self.host = host
         self.on_event = on_event
         self.on_error = on_error or self._default_on_error
         self.throttle = throttle
+        self.on_disconnect = on_disconnect
         self.interface = None
 
     @staticmethod
@@ -341,6 +347,8 @@ class MeshLink:
             )
         # Subscribe before opening the interface so we don't miss early packets.
         pub.subscribe(self._on_receive, "meshtastic.receive")
+        if self.on_disconnect is not None:
+            pub.subscribe(self._on_connection_lost, "meshtastic.connection.lost")
         if self.host:
             self.interface = meshtastic.tcp_interface.TCPInterface(hostname=self.host)
         else:
@@ -392,12 +400,20 @@ class MeshLink:
             except Exception as exc:
                 self.on_error("on_event callback raised", exc)
 
+    def _on_connection_lost(self, *args, **kwargs) -> None:  # noqa: ARG002
+        """pubsub callback fired when Meshtastic loses the radio interface."""
+        if self.on_disconnect is not None:
+            self.on_disconnect()
+
     def close(self) -> None:
         if self.interface is not None:
             try:
                 pub.unsubscribe(self._on_receive, "meshtastic.receive")
             except Exception:
                 pass
+            if self.on_disconnect is not None:
+                with contextlib.suppress(Exception):
+                    pub.unsubscribe(self._on_connection_lost, "meshtastic.connection.lost")
             self.interface.close()
             self.interface = None
 

@@ -6,6 +6,7 @@ with mock objects.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -189,3 +190,172 @@ def test_main_calls_asyncio_run(tmp_path, monkeypatch):
 
     with patch("asyncio.run", side_effect=fake_run):
         ktq.main()  # should not raise
+
+
+# --- env-var credential expansion ------------------------------------------
+
+
+def _obj(tmp_path, config=_VALID_CONFIG):
+    return ktq.KismetToQueue(_write_config(tmp_path, config))
+
+
+def _mock_aio(monkeypatch):
+    """Install a fully-mocked aio-pika into the module for connect/publish paths."""
+    exchange = AsyncMock()
+    channel = AsyncMock()
+    channel.is_closed = False
+    channel.declare_exchange = AsyncMock(return_value=exchange)
+    conn = AsyncMock()
+    conn.is_closed = False
+    conn.channel = AsyncMock(return_value=channel)
+    conn.close = AsyncMock()
+    mod = MagicMock()
+    mod.connect_robust = AsyncMock(return_value=conn)
+    mod.ExchangeType = MagicMock(side_effect=lambda x: x)
+    mod.Message = MagicMock()
+    mod.DeliveryMode = MagicMock()
+    mod.DeliveryMode.PERSISTENT = 2
+    monkeypatch.setattr(ktq, "aio_pika", mod)
+    return mod, conn, channel, exchange
+
+
+def test_expand_env_helper(monkeypatch):
+    monkeypatch.setenv("KTQ_X", "yes")
+    monkeypatch.delenv("KTQ_UNSET_ZZZ", raising=False)
+    assert ktq._expand_env("${KTQ_X}", "f") == "yes"
+    assert ktq._expand_env("plain", "f") == "plain"
+    with pytest.raises(ValueError):
+        ktq._expand_env("${KTQ_UNSET_ZZZ}", "f")
+
+
+def test_exits_on_unresolved_env_var(tmp_path, monkeypatch):
+    monkeypatch.delenv("KTQ_MISSING", raising=False)
+    cfg = _VALID_CONFIG.replace("password = test", "password = ${KTQ_MISSING}")
+    with pytest.raises(SystemExit):
+        _obj(tmp_path, cfg)
+
+
+def test_expands_env_var_credentials_in_url(tmp_path, monkeypatch):
+    monkeypatch.setenv("KTQ_PW", "sup3r")
+    cfg = _VALID_CONFIG.replace("password = test", "password = ${KTQ_PW}")
+    obj = _obj(tmp_path, cfg)  # validation passes with the var set
+    mod, *_ = _mock_aio(monkeypatch)
+    asyncio.run(obj._connect_rabbitmq())
+    url = mod.connect_robust.call_args.args[0]
+    assert "sup3r" in url and "${KTQ_PW}" not in url
+
+
+# --- RabbitMQ connect / publish / cleanup ----------------------------------
+
+
+def test_connect_rabbitmq_success(tmp_path, monkeypatch):
+    obj = _obj(tmp_path)
+    _mock_aio(monkeypatch)
+    assert asyncio.run(obj._connect_rabbitmq()) is True
+
+
+def test_connect_rabbitmq_failure_returns_false(tmp_path, monkeypatch):
+    obj = _obj(tmp_path)
+    mod, *_ = _mock_aio(monkeypatch)
+    mod.connect_robust = AsyncMock(side_effect=ConnectionError("no broker"))
+    assert asyncio.run(obj._connect_rabbitmq()) is False
+
+
+def test_publish_success(tmp_path, monkeypatch):
+    obj = _obj(tmp_path)
+    _, _, _, exchange = _mock_aio(monkeypatch)
+
+    async def go():
+        await obj._connect_rabbitmq()
+        msg = obj._format_message({"kismet_device": {"kismet_device_base_type": "Wi-Fi AP"}})
+        return await obj._publish_to_rabbitmq(msg)
+
+    assert asyncio.run(go()) is True
+    exchange.publish.assert_called_once()
+
+
+def test_publish_drops_oversize_message(tmp_path, monkeypatch):
+    obj = _obj(tmp_path)
+    _, _, _, exchange = _mock_aio(monkeypatch)
+    big = {"kismet_device": {"kismet_device_base_type": "x", "blob": "A" * (ktq.MAX_MESSAGE_SIZE + 10)}}
+
+    async def go():
+        await obj._connect_rabbitmq()
+        return await obj._publish_to_rabbitmq(obj._format_message(big))
+
+    assert asyncio.run(go()) is False
+    exchange.publish.assert_not_called()
+
+
+def test_publish_reconnects_when_channel_absent(tmp_path, monkeypatch):
+    obj = _obj(tmp_path)
+    _mock_aio(monkeypatch)  # fresh obj has channel=None -> triggers reconnect
+
+    async def go():
+        return await obj._publish_to_rabbitmq(obj._format_message({"kismet_message": {}}))
+
+    assert asyncio.run(go()) is True
+
+
+def test_publish_returns_false_when_reconnect_fails(tmp_path, monkeypatch):
+    obj = _obj(tmp_path)
+    mod, *_ = _mock_aio(monkeypatch)
+    mod.connect_robust = AsyncMock(side_effect=ConnectionError("down"))
+
+    async def go():
+        return await obj._publish_to_rabbitmq(obj._format_message({"kismet_message": {}}))
+
+    assert asyncio.run(go()) is False
+
+
+def test_cleanup_closes_connection(tmp_path, monkeypatch):
+    obj = _obj(tmp_path)
+    _, conn, *_ = _mock_aio(monkeypatch)
+
+    async def go():
+        await obj._connect_rabbitmq()
+        await obj.cleanup()
+
+    asyncio.run(go())
+    conn.close.assert_called_once()
+
+
+# --- websocket handler ------------------------------------------------------
+
+
+class _FakeWebSocket:
+    def __init__(self, messages):
+        self._messages = messages
+
+    def __aiter__(self):
+        async def gen():
+            for m in self._messages:
+                yield m
+
+        return gen()
+
+
+def test_websocket_handler_publishes_each_message(tmp_path):
+    obj = _obj(tmp_path)
+    obj._publish_to_rabbitmq = AsyncMock(return_value=True)
+    ws = _FakeWebSocket(
+        [
+            json.dumps({"kismet_device": {"kismet_device_base_type": "Wi-Fi AP"}}),
+            json.dumps({"kismet_alert": {"severity": "high"}}),
+        ]
+    )
+    asyncio.run(obj._kismet_websocket_handler(ws))
+    assert obj._publish_to_rabbitmq.await_count == 2
+
+
+def test_websocket_handler_skips_malformed_json(tmp_path):
+    obj = _obj(tmp_path)
+    obj._publish_to_rabbitmq = AsyncMock(return_value=True)
+    asyncio.run(obj._kismet_websocket_handler(_FakeWebSocket(["not json{"])))
+    obj._publish_to_rabbitmq.assert_not_awaited()
+
+
+def test_routing_key_handles_null_device_data(tmp_path):
+    obj = _obj(tmp_path)
+    key = obj._get_routing_key({"message_type": "device", "device_data": None})
+    assert key == "kismet.device.unknown"

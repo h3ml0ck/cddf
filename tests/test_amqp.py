@@ -32,6 +32,37 @@ def test_build_amqp_url_special_chars():
     assert "p@ss/word" in url
 
 
+# --- env-var expansion -----------------------------------------------------
+
+
+def test_expand_env_resolves_variable(monkeypatch):
+    monkeypatch.setenv("CDDF_TEST_PW", "s3cret")
+    assert amqp.expand_env("${CDDF_TEST_PW}", field="[rabbitmq] password") == "s3cret"
+
+
+def test_expand_env_passthrough_without_reference():
+    assert amqp.expand_env("plainvalue", field="x") == "plainvalue"
+
+
+def test_expand_env_raises_on_unresolved(monkeypatch):
+    monkeypatch.delenv("CDDF_MISSING_VAR", raising=False)
+    with pytest.raises(ValueError, match="unresolved environment variable"):
+        amqp.expand_env("${CDDF_MISSING_VAR}", field="[rabbitmq] password")
+
+
+def test_build_amqp_url_expands_credentials(monkeypatch):
+    monkeypatch.setenv("CDDF_USER", "svc")
+    monkeypatch.setenv("CDDF_PW", "pw123")
+    url = amqp.build_amqp_url("broker", 5672, "${CDDF_USER}", "${CDDF_PW}")
+    assert url == "amqp://svc:pw123@broker:5672//"
+
+
+def test_build_amqp_url_raises_on_unresolved_credential(monkeypatch):
+    monkeypatch.delenv("CDDF_NOPE", raising=False)
+    with pytest.raises(ValueError, match="unresolved environment variable"):
+        amqp.build_amqp_url("broker", 5672, "user", "${CDDF_NOPE}")
+
+
 # --- publisher construction ------------------------------------------------
 
 

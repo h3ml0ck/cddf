@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+### Added
+- LoRa→RabbitMQ bridge self-healing: the gateway now retries the initial RabbitMQ and Meshtastic radio connections with capped exponential backoff instead of exiting on first failure, and reconnects the radio if it drops mid-run (USB unplug / TCP loss). Backoff is tunable via an optional `[lora]` config section (`reconnect_initial_seconds`, `reconnect_max_seconds`; defaults 1s / 60s). New `lora-to-queue.ini.example` documents the bridge config.
+- `MeshLink` gained an `on_disconnect` callback, fired on Meshtastic's `meshtastic.connection.lost` event, so long-running consumers can detect a dropped radio.
+- Environment-variable expansion for RabbitMQ credentials: config values support `${VAR}` (e.g. `password = ${CDDF_RABBITMQ_PASSWORD}`) across the emit layer, the LoRa gateway, and kismet-queuer, so secrets can come from the environment / systemd unit instead of plaintext. Unresolved references fail fast with a clear error.
+- Reference catalog expanded from 14 to 38 drones (more DJI/Autel/Parrot/Skydio/Yuneec + others), and DJI entries now carry their CTA-2063-A `manufacturer_code` so serial-based `classify()` works for DJI airframes out of the box.
+- Tag-triggered release workflow (`.github/workflows/release.yml`): verifies the tag matches `pyproject` version, builds sdist+wheel, `twine check`s them, creates a GitHub Release, and optionally publishes to PyPI when a `PYPI_API_TOKEN` secret is set.
+- Documentation: `docs/data-flow.md` (detector → emitter → sinks → transport → central pipeline walkthrough) and `docs/adr-001-amqp-client-duplication.md` (why kismet-queuer keeps its own AMQP client).
+
+### Changed
+- Raised test coverage: `lora_to_queue` 73%→94% (supervisor/reconnect loop, pump, connection callbacks), `drone_ble_remote_id` 80%→96% (emit path, scan loop, CLI emitter setup/teardown), and the kismet-queuer suite 15→28 tests (connect/publish/reconnect, oversize-drop, websocket handler, env-var expansion).
+
 ## [1.3.0] - 2026-06-11
 ### Added
 - LoRa mesh relay (`drone_tools/drone_lora.py`, `drone-lora-relay` CLI): broadcasts/receives compact detection events between nodes over a Meshtastic radio, with a bit-packed binary codec and a `DetectionThrottle` for duty-cycle limits.

@@ -4,6 +4,8 @@ import asyncio
 import base64
 import json
 import logging
+import os
+import re
 import socket
 import ssl
 import configparser
@@ -28,6 +30,20 @@ MAX_MESSAGE_SIZE = 1_048_576
 
 # Ceiling for exponential backoff delay (seconds)
 MAX_BACKOFF_DELAY = 300
+
+_UNRESOLVED_ENV = re.compile(r"\$\{[^}]+\}")
+
+
+def _expand_env(value: str, field: str) -> str:
+    """Expand ${VAR} references from the environment so secrets stay out of
+    plaintext config. Raises ValueError if a referenced variable is unset."""
+    expanded = os.path.expandvars(value)
+    if _UNRESOLVED_ENV.search(expanded):
+        raise ValueError(
+            f"unresolved environment variable(s) in {field}. "
+            "Set them in the environment or systemd unit before starting."
+        )
+    return expanded
 
 
 class KismetToQueue:
@@ -102,6 +118,14 @@ class KismetToQueue:
             sys.stderr.write("Error: [general] max_reconnect_attempts must be a valid integer\n")
             sys.exit(1)
 
+        # Fail fast on unresolved ${VAR} credential references.
+        for field in ('username', 'password', 'host', 'virtual_host'):
+            try:
+                _expand_env(config.get('rabbitmq', field), f"[rabbitmq] {field}")
+            except ValueError as e:
+                sys.stderr.write(f"Error: {e}\n")
+                sys.exit(1)
+
         # Warn if default RabbitMQ credentials are in use
         rmq_user = config.get('rabbitmq', 'username')
         rmq_pass = config.get('rabbitmq', 'password')
@@ -122,11 +146,11 @@ class KismetToQueue:
     async def _connect_rabbitmq(self) -> bool:
         try:
             rabbitmq_url = "amqp://{username}:{password}@{host}:{port}/{vhost}".format(
-                username=self.config.get('rabbitmq', 'username'),
-                password=self.config.get('rabbitmq', 'password'),
-                host=self.config.get('rabbitmq', 'host'),
+                username=_expand_env(self.config.get('rabbitmq', 'username'), '[rabbitmq] username'),
+                password=_expand_env(self.config.get('rabbitmq', 'password'), '[rabbitmq] password'),
+                host=_expand_env(self.config.get('rabbitmq', 'host'), '[rabbitmq] host'),
                 port=self.config.getint('rabbitmq', 'port'),
-                vhost=self.config.get('rabbitmq', 'virtual_host')
+                vhost=_expand_env(self.config.get('rabbitmq', 'virtual_host'), '[rabbitmq] virtual_host')
             )
 
             self.rabbitmq_connection = await aio_pika.connect_robust(rabbitmq_url)
